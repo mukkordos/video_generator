@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AniGen | AI Animal Video Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#a855f7',
+                        dark: '#0f0f12',
+                        card: '#1e1e24'
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0f0f12;
+            color: white;
+        }
+
+        .glass {
+            background: rgba(30, 30, 36, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .gradient-text {
+            background: linear-gradient(to right, #6366f1, #a855f7);
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col items-center p-4 md:p-10 relative overflow-x-hidden">
+
+    <!-- Background Glow -->
+    <div class="absolute top-0 left-0 w-full h-full overflow-hidden -z-10">
+        <div class="absolute top-[-20%] left-[-10%] w-96 h-96 bg-primary/20 rounded-full blur-[100px]"></div>
+        <div class="absolute bottom-[-20%] right-[-10%] w-96 h-96 bg-secondary/20 rounded-full blur-[100px]"></div>
+    </div>
+
+    <header class="w-full max-w-5xl flex justify-between items-center mb-12">
+        <h1 class="text-3xl font-bold tracking-tighter">Ani<span class="gradient-text">Gen</span></h1>
+        <div class="text-sm text-gray-400">Powered by Replicate</div>
+    </header>
+
+    <main class="w-full max-w-2xl flex flex-col gap-8">
+
+        <!-- Batch Prompt Section -->
+        <section class="glass p-8 rounded-2xl shadow-2xl border border-white/5 relative overflow-hidden group">
+            <div class="absolute top-0 right-0 p-4 opacity-50 pointer-events-none">
+                <div class="w-32 h-32 bg-secondary/10 rounded-full blur-3xl"></div>
+            </div>
+
+            <h2 class="text-2xl font-semibold mb-2 flex items-center gap-2">
+                <span>✨</span> <span class="gradient-text">Magic Batch</span>
+            </h2>
+            <p class="text-gray-400 mb-6 text-sm">Let the AI brainstorm viral ideas for you. Select the best ones to
+                generate.</p>
+
+            <div class="flex gap-4 mb-6">
+                <button onclick="generateBatchPrompts(3)"
+                    class="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition flex flex-col items-center gap-1 group/btn">
+                    <span class="text-2xl group-hover/btn:scale-110 transition">💡</span>
+                    <span class="text-sm font-medium">Generate 3 Ideas</span>
+                </button>
+                <button onclick="generateBatchPrompts(5)"
+                    class="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition flex flex-col items-center gap-1 group/btn">
+                    <span class="text-2xl group-hover/btn:scale-110 transition">🚀</span>
+                    <span class="text-sm font-medium">Generate 5 Ideas</span>
+                </button>
+            </div>
+
+            <!-- Review Area -->
+            <div id="reviewArea" class="hidden animate-fade-in">
+                <h3 class="text-sm font-semibold text-gray-300 mb-3 uppercase tracking-wider">Review Prompts</h3>
+                <div id="promptsList" class="flex flex-col gap-3 mb-6">
+                    <!-- Prompts injected here -->
+                </div>
+
+                <button id="runBatchBtn" onclick="runBatchGeneration()"
+                    class="w-full py-4 rounded-xl bg-gradient-to-r from-primary to-secondary font-bold text-white shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02] transition-all active:scale-[0.98]">
+                    Generate Selected Videos
+                </button>
+            </div>
+
+            <div id="magicLoading" class="hidden flex justify-center py-8">
+                <div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </div>
+        </section>
+
+
+        <!-- Library Section -->
+        <section class="glass p-8 rounded-2xl shadow-2xl border border-white/5 relative overflow-hidden group">
+            <h2 class="text-2xl font-semibold mb-6 flex items-center gap-2">
+                <span>📚</span> <span class="gradient-text">My Library</span>
+            </h2>
+
+            <button id="loadLibraryBtn" onclick="loadLibrary()"
+                class="w-full py-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition text-sm font-medium mb-6">
+                Load Previous Videos
+            </button>
+
+            <div id="libraryGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6 hidden">
+                <!-- Library items injected here -->
+            </div>
+            <div id="libraryLoading" class="hidden flex justify-center py-8">
+                <div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </div>
+        </section>
+
+        <!-- Result Queue Section -->
+        <div id="resultsQueue" class="flex flex-col gap-8">
+            <!-- Results will be prepended here -->
+        </div>
+
+    </main>
+
+    <template id="resultTemplate">
+        <section class="glass p-8 rounded-2xl shadow-2xl border border-white/5 animate-fade-in relative">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold result-prompt truncate w-3/4">...</h3>
+                <span
+                    class="status-badge px-3 py-1 rounded-full text-xs font-medium bg-yellow-500/20 text-yellow-400">Processing...</span>
+            </div>
+
+            <!-- Video Container -->
+            <div
+                class="aspect-video w-full bg-black/50 rounded-xl overflow-hidden mb-6 flex items-center justify-center border border-white/5 relative group">
+                <video class="output-video w-full h-full object-cover hidden z-10" controls loop autoplay></video>
+                <div
+                    class="loading-spinner absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 backdrop-blur-sm z-20">
+                    <div class="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <p class="loading-text text-sm text-gray-400 animate-pulse font-medium">Dreaming up pixels...</p>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex justify-between items-center border-t border-white/5 pt-4">
+                <div class="flex gap-2">
+                    <button
+                        class="btn-like p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-red-500 transition"
+                        title="Love it! (More like this)">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                    </button>
+                    <button
+                        class="btn-extend p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-primary transition"
+                        title="Extend Video (+6s)">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <script>
+        let generatedPrompts = [];
+
+        async function loadLibrary() {
+            const btn = document.getElementById('loadLibraryBtn');
+            const grid = document.getElementById('libraryGrid');
+            const loader = document.getElementById('libraryLoading');
+
+            btn.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            try {
+                const res = await fetch('/videos');
+                const videos = await res.json();
+
+                grid.innerHTML = '';
+                videos.forEach(v => {
+                    renderLibraryItem(v, grid);
+                });
+
+                grid.classList.remove('hidden');
+            } catch (e) {
+                console.error("Failed to load library", e);
+                btn.innerText = "Error loading library. Try again.";
+                btn.classList.remove('hidden');
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        function renderLibraryItem(videoData, container) {
+            // Reusing the result template but adapting it for grid view
+            // Actually, for grid view, we might want a slightly more compact card, 
+            // but let's just use the full card for now to support all features easily.
+            // Or simplified: Just the video and actions.
+
+            const template = document.getElementById('resultTemplate');
+            const clone = template.content.cloneNode(true);
+            const section = clone.querySelector('section');
+
+            // Adjust styles for grid
+            section.className = "glass p-6 rounded-2xl shadow-xl border border-white/5 flex flex-col h-full";
+
+            const promptEl = section.querySelector('.result-prompt');
+            promptEl.innerText = videoData.prompt;
+            promptEl.title = videoData.prompt;
+            promptEl.className = "text-md font-medium text-gray-300 mb-3 truncate";
+
+            // Status is done
+            const badge = section.querySelector('.status-badge');
+            badge.innerText = 'Stored';
+            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 text-gray-400 self-start mb-2';
+
+            // Video
+            const video = section.querySelector('.output-video');
+            video.src = videoData.video_url;
+            video.classList.remove('hidden');
+            video.removeAttribute('autoplay'); // Don't autoplay all library videos
+
+            // Hide spinner
+            section.querySelector('.loading-spinner').classList.add('hidden');
+
+            // Wire up actions
+            const likeBtn = section.querySelector('.btn-like');
+            if (videoData.upvoted) {
+                likeBtn.classList.add('text-red-500');
+                likeBtn.querySelector('svg').setAttribute('fill', 'currentColor');
+            }
+            likeBtn.onclick = () => toggleLike(videoData.id, likeBtn);
+
+            const extendBtn = section.querySelector('.btn-extend');
+            extendBtn.onclick = () => extendJob(videoData.id, extendBtn, videoData.prompt);
+
+            container.appendChild(section);
+        }
+
+        async function generateBatchPrompts(count) {
+            document.getElementById('reviewArea').classList.add('hidden');
+            document.getElementById('magicLoading').classList.remove('hidden');
+
+            try {
+                const res = await fetch('/magic-prompt-batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ count })
+                });
+                const data = await res.json();
+
+                renderReviewList(data.prompts);
+            } catch (e) {
+                console.error(e);
+                alert("Failed to imagine prompts.");
+            } finally {
+                document.getElementById('magicLoading').classList.add('hidden');
+            }
+        }
+
+        function renderReviewList(prompts) {
+            generatedPrompts = prompts;
+            const listFn = document.getElementById('promptsList');
+            listFn.innerHTML = '';
+
+            prompts.forEach((p, idx) => {
+                const item = document.createElement('div');
+                item.className = 'flex items-start gap-3 p-3 bg-dark/30 rounded-lg border border-white/5 hover:border-primary/30 transition group';
+                item.innerHTML = `
+                    <input type="checkbox" checked class="mt-1 w-4 h-4 rounded border-gray-600 text-primary focus:ring-primary bg-transparent prompt-check" data-idx="${idx}">
+                    <textarea class="w-full bg-transparent border-none text-sm text-gray-300 focus:ring-0 p-0 resize-none h-auto prompt-text" style="field-sizing: content;" rows="2">${p}</textarea>
+                    <button onclick="this.parentElement.remove()" class="text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition">✕</button>
+                `;
+                listFn.appendChild(item);
+            });
+
+            document.getElementById('reviewArea').classList.remove('hidden');
+        }
+
+        async function runBatchGeneration() {
+            const container = document.getElementById('resultsQueue');
+            // Get all checked prompts
+            const items = document.querySelectorAll('.prompt-item-container');
+            // Better: select by class
+            const checks = document.querySelectorAll('.prompt-check:checked');
+
+            document.getElementById('reviewArea').classList.add('hidden');
+
+            // Iterate checks and spawn jobs
+            for (const chk of checks) {
+                const idx = chk.getAttribute('data-idx');
+                // Find sibling textarea
+                const text = chk.parentElement.querySelector('.prompt-text').value;
+                spawnJob(text);
+                // Stagger slightly
+                await new Promise(r => setTimeout(r, 500));
+            }
+        }
+
+        async function spawnJob(prompt) {
+            const template = document.getElementById('resultTemplate');
+            const clone = template.content.cloneNode(true);
+            const section = clone.querySelector('section');
+
+            // Setup initial state
+            const promptEl = section.querySelector('.result-prompt');
+            promptEl.innerText = prompt;
+            promptEl.title = prompt;
+            section.querySelector('.status-badge').innerText = 'Initializing';
+
+            const resultsQueue = document.getElementById('resultsQueue');
+            resultsQueue.prepend(section); // Add to top
+
+            try {
+                const res = await fetch('/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt })
+                });
+                const data = await res.json();
+
+                // Start Polling specific to this card
+                pollJob(data.id, section, prompt);
+
+                // Wire up like button
+                const likeBtn = section.querySelector('.btn-like');
+                likeBtn.onclick = () => toggleLike(data.id, likeBtn);
+
+                // Wire up extend button
+                const extendBtn = section.querySelector('.btn-extend');
+                extendBtn.style.display = 'none'; // Hidden until done
+                extendBtn.onclick = () => extendJob(data.id, extendBtn, prompt);
+
+            } catch (e) {
+                console.error(e);
+                section.querySelector('.status-badge').innerText = 'Failed';
+                section.querySelector('.status-badge').classList.replace('bg-yellow-500/20', 'bg-red-500/20');
+            }
+        }
+
+        async function extendJob(originalId, btn, originalPrompt) {
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+
+            // Spawn new UI card immediately
+            const template = document.getElementById('resultTemplate');
+            const clone = template.content.cloneNode(true);
+            const section = clone.querySelector('section');
+
+            const promptEl = section.querySelector('.result-prompt');
+            promptEl.innerText = "EXT: " + originalPrompt;
+            promptEl.title = "EXT: " + originalPrompt;
+            section.querySelector('.status-badge').innerText = 'Extending...';
+
+            const resultsQueue = document.getElementById('resultsQueue');
+            // If called from library, scrolling to top might be jarring, but it's consistent.
+            resultsQueue.prepend(section); // Add to top
+
+            // Scroll to the new item
+            section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            try {
+                const res = await fetch('/extend', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ generation_id: originalId })
+                });
+                const data = await res.json();
+
+                pollJob(data.id, section, "EXT: " + originalPrompt);
+
+                const likeBtn = section.querySelector('.btn-like');
+                likeBtn.onclick = () => toggleLike(data.id, likeBtn);
+
+                const extendBtn = section.querySelector('.btn-extend');
+                extendBtn.style.display = 'none';
+                extendBtn.onclick = () => extendJob(data.id, extendBtn, "EXT: " + originalPrompt);
+
+            } catch (e) {
+                console.error(e);
+                section.querySelector('.status-badge').innerText = 'Failed';
+                section.querySelector('.status-badge').classList.replace('bg-yellow-500/20', 'bg-red-500/20');
+            }
+
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+        }
+
+        async function pollJob(id, card, promptText) {
+            const badge = card.querySelector('.status-badge');
+            const video = card.querySelector('.output-video');
+            const spinner = card.querySelector('.loading-spinner');
+            const loadingText = card.querySelector('.loading-text');
+            const extendBtn = card.querySelector('.btn-extend');
+
+            const interval = setInterval(async () => {
+                try {
+                    const res = await fetch(`/status/${id}`);
+                    const data = await res.json();
+
+                    if (data.status === 'succeeded') {
+                        clearInterval(interval);
+                        spinner.classList.add('hidden');
+                        video.src = data.video_url;
+                        video.classList.remove('hidden');
+                        badge.innerText = 'Completed';
+                        badge.className = 'status-badge px-3 py-1 rounded-full text-xs font-medium bg-green-500/20 text-green-400';
+                        if (extendBtn) extendBtn.style.display = 'block';
+                    } else if (data.status === 'failed') {
+                        clearInterval(interval);
+                        badge.innerText = 'Failed';
+                        badge.className = 'status-badge px-3 py-1 rounded-full text-xs font-medium bg-red-500/20 text-red-400';
+                        loadingText.innerText = 'Generation Failed';
+                    } else {
+                        badge.innerText = data.status;
+                        if (data.status === 'processing') loadingText.innerText = 'Generating (Minimax)...';
+                        if (data.status === 'processing_frame') loadingText.innerText = 'Extracting Frame...';
+                    }
+                } catch (e) { console.error(e); }
+            }, 3000);
+        }
+
+        async function toggleLike(id, btn) {
+            const isLiked = btn.classList.contains('text-red-500');
+            const newState = !isLiked;
+
+            // Optimistic UI
+            if (newState) {
+                btn.classList.add('text-red-500');
+                btn.querySelector('svg').setAttribute('fill', 'currentColor');
+            } else {
+                btn.classList.remove('text-red-500');
+                btn.querySelector('svg').setAttribute('fill', 'none');
+            }
+
+            try {
+                await fetch('/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, upvoted: newState })
+                });
+            } catch (e) {
+                console.error("Feedback failed", e);
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlmodel
+replicate
+jinja2
+python-multipart
+python-dotenv
+httpx
+opencv-python-headless
+moviepy
+numpy<2
